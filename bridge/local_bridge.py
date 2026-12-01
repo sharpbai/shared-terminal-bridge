@@ -163,7 +163,6 @@ class LocalBridge:
 
     # bridge/execution/jobs.py
     _last_nonempty_line = ServiceMethod("jobs")
-    _job_hard_deadline_ms = ServiceMethod("jobs")
     _create_job = ServiceMethod("jobs")
     _interaction_prompt = ServiceMethod("jobs")
     _notify_job = ServiceMethod("jobs")

@@ -119,13 +119,12 @@ class StateService:
             job.setdefault("baseline_pane_command", None)
             job.setdefault("last_meaningful_activity_at", None)
             submitted_at_ms = int(job.get("submitted_at_ms", unix_ms()))
-            expected_duration_ms = int(
-                job.get("expected_duration_ms", DEFAULT_TOTAL_BUDGET_MS)
-            )
             job["strategy_review_at_ms"] = submitted_at_ms + 10 * 60 * 1000
-            job["hard_deadline_ms"] = self.bridge._job_hard_deadline_ms(
-                submitted_at_ms, expected_duration_ms
-            )
+            job.pop("hard_deadline_ms", None)
+            if (job.get("state") == "HUMAN_DECISION_REQUIRED"
+                    and job.get("completion_confidence") == "deadline"):
+                job.update(state="RUNNING", completion_confidence=None,
+                           attention_reason=None)
         if self.bridge.allow_session_management:
             live_managed = {
                 session["managed_id"]: session

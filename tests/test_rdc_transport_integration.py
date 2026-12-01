@@ -1,13 +1,12 @@
 """Optional sibling contract: raw CLI -> real Unix socket -> Core; no tmux."""
-import base64
+import tempfile
+from pathlib import Path
 import hashlib
 import contextlib
 import io
 import json
-from pathlib import Path
 import socket
 import sys
-import tempfile
 import threading
 import unittest
 from unittest.mock import patch
@@ -18,14 +17,23 @@ from tests.test_command_transport import COMMANDS
 ADAPTER = Path(__file__).resolve().parents[2] / "shared-terminal-bridge-rdc"
 
 
-def encoded_chunks(text):
-    raw = text.encode()
-    return [base64.b64encode(raw[i:i+72]).decode()
-            for i in range(0, len(raw), 72)] + [hashlib.sha256(raw).hexdigest()[:16]]
+def file_ref(text):
+    from stb_rdc.command_input import COMMAND_DIR
+    ref = hashlib.sha256(text.encode()).hexdigest()[:16]
+    (COMMAND_DIR / (ref + ".cmd")).write_bytes(text.encode())
+    return ref
 
 
 @unittest.skipUnless((ADAPTER / "stb_rdc").is_dir(), "requires sibling RDC checkout")
 class RdcCoreContractTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        sys.path.insert(0, str(ADAPTER))
+        patcher = patch("stb_rdc.command_input.COMMAND_DIR", Path(directory.name))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     @contextlib.contextmanager
     def server(self, lose_run_response=False):
         sys.path.insert(0, str(ADAPTER))
@@ -79,7 +87,7 @@ class RdcCoreContractTest(unittest.TestCase):
         for text in COMMANDS:
             for mode in ("direct", "base64"):
                 with self.subTest(mode=mode, text=text), self.server() as (core, client):
-                    options = ["--text", text] if mode == "direct" else ["--base64-chunks", *encoded_chunks(text)]
+                    options = ["--text", text] if mode == "direct" else ["--file", file_ref(text)]
                     with patch("sys.stdin", io.StringIO(text + "\n")):
                         result = run(["run", "test", *options, "--wait-ms", "1"], client)
                     self.assertTrue(result["job_id"])

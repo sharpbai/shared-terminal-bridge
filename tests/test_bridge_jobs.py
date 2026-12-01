@@ -130,14 +130,50 @@ class ContextBridgeTest(unittest.TestCase):
         self.assertIsNone(result["progress"])
         self.assertEqual(bridge.jobs[submitted["job_id"]]["state"], "RUNNING")
 
-    def test_hard_deadline_requires_human_decision_without_interrupt(self):
-        bridge = bridge_fixture()
-        submitted = bridge.terminal_submit("%0", 1, "du /", 60_000, "normal")
-        bridge.jobs[submitted["job_id"]]["hard_deadline_ms"] = unix_ms() - 1
-        result = bridge.terminal_job_status(submitted["job_id"])
-        self.assertEqual(result["state"], "HUMAN_DECISION_REQUIRED")
+    def test_long_job_keeps_running_and_can_continue_waiting(self):
+        for ordered in (False, True):
+            with self.subTest(ordered=ordered):
+                bridge = bridge_fixture()
+                submitted = bridge.terminal_submit("%0", 1, "du /", 60_000, "normal")
+                job = bridge.jobs[submitted["job_id"]]
+                job["submitted_at_ms"] = unix_ms() - 3600_000
+                job["strategy_review_at_ms"] = unix_ms() - 1
+                job["hard_deadline_ms"] = unix_ms() - 1  # Legacy data is ignored.
+                if ordered:
+                    job["stream_epoch"] = "test-epoch"
+                for _ in range(2):
+                    result = bridge.terminal_wait_job(submitted["job_id"], wait_ms=1)
+                    self.assertEqual(result["state"], "STRATEGY_REVIEW_REQUIRED")
+                    self.assertEqual(job["state"], "RUNNING")
+                    self.assertNotIn("hard_deadline_ms", result)
+                self.assertEqual(bridge.tmux.keys, [("%0", "Enter")])
 
-    def test_hard_deadline_survives_unavailable_pane(self):
+    def test_loading_legacy_deadline_state_resumes_tracking(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from types import SimpleNamespace
+        from bridge.runtime.state import StateService
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state.json"
+            path.write_text(json.dumps({
+                "schema_version": 1, "tmux_socket": "test", "tmux_server_id": "server",
+                "jobs": {
+                    "old": {"state": "HUMAN_DECISION_REQUIRED",
+                            "completion_confidence": "deadline", "hard_deadline_ms": 1},
+                    "attention": {"state": "NEEDS_ATTENTION",
+                                  "attention_reason": "password:"},
+                },
+            }))
+            owner = SimpleNamespace(state_file=path,
+                                    tmux=SimpleNamespace(socket_name="test"),
+                                    tmux_server_id="server", allow_session_management=False)
+            StateService(owner).load_state()
+            self.assertEqual(owner.jobs["old"]["state"], "RUNNING")
+            self.assertNotIn("hard_deadline_ms", owner.jobs["old"])
+            self.assertEqual(owner.jobs["attention"]["attention_reason"], "password:")
+
+    def test_unavailable_pane_does_not_become_deadline_human_decision(self):
         bridge = bridge_fixture()
         submitted = bridge.terminal_submit("%0", 1, "du /", 60_000, "normal")
         job = bridge.jobs[submitted["job_id"]]
@@ -145,14 +181,9 @@ class ContextBridgeTest(unittest.TestCase):
         def unavailable(_pane, _lines):
             raise BridgeError("PANE_NOT_FOUND", pane="%0")
         bridge.tmux.read = unavailable
-
         result = bridge.terminal_job_status(submitted["job_id"])
-
-        self.assertEqual(result["state"], "HUMAN_DECISION_REQUIRED")
-        self.assertEqual(
-            result["attention_reason"], "pane_unavailable_at_hard_deadline"
-        )
-        self.assertEqual(bridge.tmux.keys, [("%0", "Enter")])
+        self.assertEqual(result["state"], "RUNNING")
+        self.assertIsNone(result["attention_reason"])
 
     def test_wait_cancellation_is_event_driven_and_does_not_interrupt_job(self):
         bridge = bridge_fixture()

@@ -1,54 +1,56 @@
-"""Strict UTF-8 Base64 input; decoded commands use the same text validation."""
-import base64
-import binascii
+"""Single-line command text and one-use local file transport."""
+import fcntl
 import hashlib
 import hmac
+import os
+from pathlib import Path
 import re
+import stat
 
 MAX_COMMAND_BYTES = 65536
-MAX_BASE64_CHARS = 4 * ((MAX_COMMAND_BYTES + 2) // 3)
+COMMAND_DIR = Path("/tmp") / f"stb-command-files-{os.getuid()}"
 
 
-def _decode_base64(payload):
-    if not payload or len(payload) > MAX_BASE64_CHARS:
-        raise RuntimeError("Base64 输入为空或超过命令长度限制")
-    try:
-        raw = base64.b64decode(payload, validate=True)
-        # Reject noncanonical padding/unused bits as well as whitespace.
-        if base64.b64encode(raw).decode("ascii") != payload:
-            raise ValueError("noncanonical Base64")
-        return raw
-    except (ValueError, binascii.Error, UnicodeError) as error:
-        raise RuntimeError("需要无折行的标准 Base64，编码须规范") from error
-
-def _decode_text(raw):
-    try:
-        return validate_command(raw.decode("utf-8"))
-    except UnicodeError as error:
-        raise RuntimeError("Base64 解码内容必须是 UTF-8") from error
+def command_directory():
+    COMMAND_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
+    info = COMMAND_DIR.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid():
+        raise RuntimeError("FILE_DIRECTORY_INVALID")
+    if stat.S_IMODE(info.st_mode) != 0o700:
+        raise RuntimeError("FILE_DIRECTORY_PERMISSIONS: expected 0700")
+    return COMMAND_DIR
 
 
-def decode_command(payload):
-    return _decode_text(_decode_base64(payload))
-
-
-def decode_chunks(values):
-    *chunks, digest = values
-    if not chunks or not re.fullmatch(r"[0-9a-f]{16}", digest):
-        raise RuntimeError("需要 Base64 分段和末尾 16 位小写十六进制摘要")
-    if len(chunks) > (MAX_COMMAND_BYTES + 71) // 72:
-        raise RuntimeError("Base64 分段超过命令长度限制")
-    data = bytearray()
-    for index, chunk in enumerate(chunks):
-        if len(chunk) > 96:
-            raise RuntimeError("Base64 分段最多 96 字符")
-        raw = _decode_base64(chunk)
-        if index < len(chunks) - 1 and len(raw) != 72:
-            raise RuntimeError("除末段外，每个 Base64 分段须解码为 72 字节")
-        data.extend(raw)
-    if not hmac.compare_digest(hashlib.sha256(data).hexdigest()[:16], digest):
-        raise RuntimeError("Base64 分段摘要不匹配，命令未提交")
-    return _decode_text(data)
+def consume_file(ref):
+    if not re.fullmatch(r"[0-9a-f]{16}", ref):
+        raise RuntimeError("INVALID_FILE_REF")
+    directory = command_directory()
+    with open(directory / ".consume.lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        path = directory / (ref + ".cmd")
+        try:
+            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        except FileNotFoundError as error:
+            raise RuntimeError("FILE_NOT_FOUND") from error
+        except OSError as error:
+            raise RuntimeError("FILE_OPEN_FAILED") from error
+        with os.fdopen(fd, "rb") as stream:
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                raise RuntimeError("FILE_NOT_REGULAR")
+            raw = stream.read(MAX_COMMAND_BYTES + 1)
+        if not raw or len(raw) > MAX_COMMAND_BYTES:
+            raise RuntimeError("FILE_SIZE_INVALID")
+        if not hmac.compare_digest(hashlib.sha256(raw).hexdigest()[:16], ref):
+            raise RuntimeError("FILE_DIGEST_MISMATCH")
+        try:
+            text = validate_command(raw.decode("utf-8"))
+        except (UnicodeError, RuntimeError) as error:
+            raise RuntimeError("FILE_TEXT_INVALID") from error
+        try:
+            path.unlink()
+        except OSError as error:
+            raise RuntimeError("FILE_DELETE_FAILED") from error
+        return text
 
 
 def validate_command(text):

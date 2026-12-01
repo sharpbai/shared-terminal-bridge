@@ -14,6 +14,8 @@
 | 查实际验证证据 | [验证目录](validation/README.md) | 按能力或实操基线查阅 |
 | 查哪天为什么调整 | [历史与按日演进](history/README.md) | 不把旧命令当作当前接口 |
 
+- [SSH 退格异常与 tmux 终端定义](guides/ssh-terminfo-backspace.md)
+
 ## 目录职责
 
 - `guides/`：使用者要完成的事情，不解释实现细节。

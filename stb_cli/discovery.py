@@ -20,7 +20,7 @@ def discovery(bridge_socket, include_setup=False):
         "instructions": INSTRUCTIONS,
         "agent_entrypoint": "通过 discover 获取执行与安全规则；MCP 使用 instructions 和 tools/list",
         "mcp": {
-            "transport": "base64", "command": argv[0], "args": argv[1:],
+            "transport": "stdio", "command": argv[0], "args": argv[1:],
             "codex_global_add": shlex.join([
                 "codex", "mcp", "add", "shared-terminal-bridge", "--", *argv]),
             "tool_timeout_sec": 660,
@@ -33,12 +33,12 @@ def discovery(bridge_socket, include_setup=False):
             "list": "不知道会话名时：stb list。",
             "info": "查看面板或找回当前任务 ID：stb info 会话名。",
             "context": "执行前确认画面与实际环境，或人工操作后刷新：stb context 会话名 --lines 40。",
-            "run": "提交命令：stb run 会话名 --text '命令正文' 或 --base64-chunks CHUNK1 ... DIGEST16；输入规则见 cli_execution。",
+            "run": "提交命令：stb run 会话名 --text '命令正文' 或 --file DIGEST16；输入规则见 cli_execution。",
             "job": "立即查询已有任务：stb job JOB_ID。",
             "wait": "继续观察已有任务：stb wait JOB_ID --seconds 60；--seconds 可设 1–600 秒，默认 60，可能提前返回；超时不停止命令，不重交。",
             "interrupt": "中断并等待提示符返回：stb interrupt JOB_ID。",
         },
-        "cli_execution": "执行命令使用 stb run 会话名，并选择一种输入参数：命令不超过 200 个 Unicode 字符，且不含单引号、双引号、反斜杠、反引号或 $ 时，使用 stb run 会话名 --text '命令正文'；其他情况调用本机编码工具按 UTF-8 生成无折行标准 Base64 并解码回验，随后使用 stb run 会话名 --base64-chunks CHUNK1 ... DIGEST16：UTF-8 原文每 72 字节独立编码，最后附原始字节 SHA-256 前 16 个小写十六进制字符，各元素用空格分隔。禁止手算 Base64，不添加首尾换行。--text 与 --base64-chunks 二选一，都是 run 的参数。这是入口选择规则，不是终端长度限制，不影响 MCP 直接传 text；超时不重放。",
+        "cli_execution": '执行命令使用 stb run 会话名，--text 与 --file 二选一，都是 run 的参数。短命令示例 stb run 会话名 --text \'命令正文\'，复杂命令示例 stb run 会话名 --file DIGEST16。命令不超过 200 个 Unicode 字符且不含单引号、双引号、反斜杠、反引号、美元符 $时用 --text；其他情况用 --file DIGEST16。用代码计算原始 UTF-8 字节 SHA-256 前 16 个小写十六进制字符，原文写入 bootstrap 返回的 command_directory 下 DIGEST16.cmd，不加尾随换行。通过校验后文件自动删除，再提交 Core。校验失败保留文件，删除失败禁止提交。结果不明先查询原 PID 或 job，不自动重建文件重提。',
         "human_commands": ["stb list", "stb-manage enter SESSION", "stb-manage daemon status"],
     }
     if not include_setup:

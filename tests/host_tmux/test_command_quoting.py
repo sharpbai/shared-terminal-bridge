@@ -1,6 +1,10 @@
 """Control-mode quoting reaches an isolated target shell without expansion."""
 
 import shutil
+import hashlib
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
 import time
 import unittest
 import uuid
@@ -24,6 +28,14 @@ class CommandQuotingHostTest(unittest.TestCase):
                 self.assertLess(time.monotonic(), deadline)
                 time.sleep(.05)
             text = '''printf '%s\\n' '中文 $1 $2 $(false) `false` C:\\temp\\x' "double ' quote"'''
+            from stb_cli.command_input import consume_file
+            with tempfile.TemporaryDirectory() as directory:
+                ref = hashlib.sha256(text.encode()).hexdigest()[:16]
+                path = Path(directory) / (ref + ".cmd")
+                path.write_bytes(text.encode())
+                with patch("stb_cli.command_input.COMMAND_DIR", Path(directory)):
+                    text = consume_file(ref)
+                self.assertFalse(path.exists())
             result = core.dispatch("terminal_submit", dict(
                 pane="%0", generation=1, text=text, request_id="quote-1"))
             waited = core.terminal_wait_job(result["job_id"], wait_ms=8000)

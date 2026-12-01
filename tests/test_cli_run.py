@@ -1,5 +1,6 @@
 """CLI text and Base64 converge before one Core run call."""
-import base64
+import tempfile
+from pathlib import Path
 import hashlib
 import contextlib
 import io
@@ -10,13 +11,21 @@ from stb_cli.parser import parser
 from stb_cli.commands_execution import handle_execution_command
 
 
-def encoded_chunks(text):
-    raw = text.encode()
-    return [base64.b64encode(raw[i:i+72]).decode()
-            for i in range(0, len(raw), 72)] + [hashlib.sha256(raw).hexdigest()[:16]]
+def file_ref(text):
+    from stb_cli.command_input import COMMAND_DIR
+    ref = hashlib.sha256(text.encode()).hexdigest()[:16]
+    (COMMAND_DIR / (ref + ".cmd")).write_bytes(text.encode())
+    return ref
 
 
 class CliRunTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        patcher = patch("stb_cli.command_input.COMMAND_DIR", Path(directory.name))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_removed_commands_and_help(self):
         for command in ('lease', 'release', 'watch', 'waits', 'cancel-wait', 'panes', 'jobs', 'create', 'enter', 'stop', 'daemon', 'history', 'cleanup-tasks', 'mcp'):
             with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
@@ -36,7 +45,7 @@ class CliRunTest(unittest.TestCase):
                     parser().parse_args([command, target, flag])
             with patch("stb_cli.commands_execution.bridge_call") as call:
                 with self.assertRaises(RuntimeError):
-                    handle_execution_command(parser().parse_args([command, target, "--base64-chunks", "!!"]))
+                    handle_execution_command(parser().parse_args([command, target, "--file", "!!"]))
                 call.assert_not_called()
 
     def test_interrupt_is_one_job_bound_call(self):
@@ -57,7 +66,7 @@ class CliRunTest(unittest.TestCase):
         for term in ("200 个 Unicode 字符", "单引号", "双引号",
                      "反斜杠", "反引号", "$"):
             self.assertIn(term, guidance)
-        for term in ("stb run 会话名 --text '命令正文'", "stb run 会话名 --base64-chunks CHUNK1 ... DIGEST16", "都是 run 的参数"):
+        for term in ("stb run 会话名 --text '命令正文'", "stb run 会话名 --file DIGEST16", "都是 run 的参数"):
             self.assertIn(term, guidance)
 
     def test_mcp_run_does_not_require_model_generated_id(self):
@@ -67,7 +76,7 @@ class CliRunTest(unittest.TestCase):
 
     def test_both_modes_preserve_text_and_core_owns_id(self):
         text = r"""printf '%s\n' "$HOME" '中文'"""
-        for options in (["--text", text], ["--base64-chunks", *encoded_chunks(text)]):
+        for options in (["--text", text], ["--file", file_ref(text)]):
             calls = []
             def call(socket, method, params=None):
                 calls.append((method, params))
@@ -82,3 +91,17 @@ class CliRunTest(unittest.TestCase):
             self.assertEqual(calls[-1][1]["text"], text)
             self.assertNotIn("request_id", calls[-1][1])
             self.assertEqual([m for m, p in calls].count("terminal_run"), 1)
+
+    def test_consumed_file_is_not_recreated_on_core_failure(self):
+        ref = file_ref("pwd")
+        args = parser().parse_args(["run", "test", "--file", ref])
+        with patch("stb_cli.commands_execution.bridge_call", side_effect=RuntimeError("core failed")):
+            with self.assertRaisesRegex(RuntimeError, "core failed"):
+                handle_execution_command(args)
+        with self.assertRaisesRegex(RuntimeError, "FILE_NOT_FOUND"):
+            handle_execution_command(args)
+
+    def test_removed_base64_flags(self):
+        for flag in ("--base64", "--base64-chunks"):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                parser().parse_args(["run", "test", flag, "cHdk"])

@@ -16,7 +16,7 @@ ChatGPT → RDC Adapter ┘                 ↑
 | tmux | session/pane、真实输入输出、scrollback、client 按键 | 模型推理和业务批准 |
 | Bridge Core | Pane ACL、任务状态、内部授权计数、事件顺序、去重、等待、审计 | 远程可达性或目标环境安装 |
 | MCP | 工具发现、结构化参数、取消观察、响应整形 | 第二套执行状态机 |
-| RDC Adapter | 设备通道上的发现、CLI 文本/Base64 解码与结果整形 | 直接操作 tmux 或复制权限逻辑 |
+| RDC Adapter | 设备通道上的发现、CLI 文本/一次性命令文件消费与结果整形 | 直接操作 tmux 或复制权限逻辑 |
 | 模型 | 理解任务、制定命令、判断证据和风险 | 指定内部授权计数或绕过人工中断 |
 
 ## 三类操作

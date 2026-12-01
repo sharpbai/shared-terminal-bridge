@@ -3,7 +3,7 @@
 import json
 
 from stb_cli.client import bridge_call
-from stb_cli.command_input import decode_chunks, validate_command
+from stb_cli.command_input import consume_file, validate_command
 
 
 EXECUTION_COMMANDS = {
@@ -26,8 +26,8 @@ def handle_execution_command(args):
     if args.command not in EXECUTION_COMMANDS:
         return None
     if args.command == "run":
-        if args.base64_chunks is not None:
-            text = decode_chunks(args.base64_chunks)
+        if args.file is not None:
+            text = consume_file(args.file)
         else:
             text = validate_command(args.text)
         session = bridge_call(args.bridge_socket, "terminal_session_resolve", {"name": args.name})

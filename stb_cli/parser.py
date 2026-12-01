@@ -14,6 +14,8 @@ def parser():
     for name, help_text in (("bootstrap", "首次只读接入：返回终端上下文、规则与执行模板"),
                             ("context", "只读刷新终端画面与状态，确认实际环境；不执行命令")):
         context = configure_help(commands.add_parser(name, help=help_text))
+        if name == "bootstrap":
+            context.add_argument("--detailed", action="store_true", help="附加版本与能力诊断")
         context.add_argument("name", metavar="会话名")
         context.add_argument("--lines", type=int, choices=range(1, 101), default=40,
                              metavar="1-100", help="最多读取的终端行数，默认 40")

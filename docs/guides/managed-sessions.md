@@ -167,3 +167,7 @@ python3 -m unittest tests/test_stb_cli.py
 `stb discover --json` 仅返回 Agent 离线能力导航、执行与安全规则，不输出 socket 配置。`stb-manage mcp` 返回 MCP stdio 启动参数、全局注册命令与中文接入说明，亦支持 `--json`。两者均不连接 daemon、不修改客户端配置、不申请授权或执行终端任务。
 
 注册命令使用当前 Python 和仓库的绝对路径，保留 `--bridge-socket` 全局参数。已有同名 MCP 时先核对配置，不覆盖定制参数。长等待需在全局配置对应 server 段设置 `tool_timeout_sec = 660`；注册后重连 MCP 或新建任务。日常操作按运行中的 MCP instructions 与 schema，无需读取 skill。
+
+## SSH 终端显示排障
+
+退格、输入行重绘异常或 Vim 报终端类型未知时，见[SSH 退格与 terminfo](ssh-terminfo-backspace.md)。

@@ -53,11 +53,6 @@ class JobService:
             "",
         )
 
-    @staticmethod
-    def _job_hard_deadline_ms(submitted_at_ms: int, expected_duration_ms: int):
-        allowance = max(expected_duration_ms * 3, 20 * 60 * 1000)
-        return submitted_at_ms + allowance
-
     def _create_job(
         self, pane, generation, text, expected_duration_ms, resource_class,
         baseline, baseline_pane_command=None,
@@ -85,9 +80,6 @@ class JobService:
             "completion_confidence": None,
             "submitted_at": now(),
             "submitted_at_ms": submitted_at_ms,
-            "hard_deadline_ms": self.bridge._job_hard_deadline_ms(
-                submitted_at_ms, expected_duration_ms
-            ),
             "strategy_review_at_ms": submitted_at_ms + 10 * 60 * 1000,
             "baseline_content": baseline,
             "baseline_prompt": baseline_prompt,
@@ -243,9 +235,6 @@ class JobService:
                             else "COMPLETED")
             job["completion_confidence"] = "prompt_returned"
             job["completed_at"] = now()
-        elif current_ms >= job["hard_deadline_ms"]:
-            job["state"] = "HUMAN_DECISION_REQUIRED"
-            job["completion_confidence"] = "deadline"
         sync_execution_phase(job)
 
     def _publish_terminal_job(self, job):
@@ -278,11 +267,6 @@ class JobService:
                     return job
                 # Output/key ordering belongs exclusively to the control
                 # stream. A later capture here must not overtake a queued key.
-                if (job['state'] == 'RUNNING'
-                        and unix_ms() >= job['hard_deadline_ms']):
-                    job.update(state='HUMAN_DECISION_REQUIRED', completion_confidence='deadline')
-                    self.bridge.persist_state()
-                    self.bridge._signal_job_waits(job_id, job['state'])
                 return job
             if job["state"] in JOB_TERMINAL_STATES:
                 return job
@@ -293,25 +277,7 @@ class JobService:
             lease_snapshot = dict(lease) if lease else None
         try:
             current = self.bridge.tmux.read(pane, JOB_CAPTURE_LINES)
-        except BridgeError as error:
-            current_ms = unix_ms()
-            state = job["state"]
-            if current_ms >= job["hard_deadline_ms"]:
-                with self.bridge.lock:
-                    job["state"] = "HUMAN_DECISION_REQUIRED"
-                    job["completion_confidence"] = "deadline"
-                    job["attention_reason"] = "pane_unavailable_at_hard_deadline"
-                    self.bridge.persist_state()
-                    state = job["state"]
-                self.bridge.record(
-                    "JOB_STATE",
-                    pane=pane,
-                    job_id=job_id,
-                    state=state,
-                    reason=error.code,
-                )
-                self.bridge._signal_job_waits(job_id, state)
-                self.bridge._notify_job(job)
+        except BridgeError:
             return job
         current_ms = unix_ms()
         changed = current != previous
@@ -339,7 +305,7 @@ class JobService:
                 "job_id", "pane", "generation", "command", "command_fingerprint",
                 "expected_duration_ms", "resource_class", "state", "execution_phase",
                 "stream_epoch", "last_stream_seq", "event_stream_lost",
-                "completion_confidence", "submitted_at", "hard_deadline_ms",
+                "completion_confidence", "submitted_at",
                 "strategy_review_at_ms", "last_activity_at", "progress",
                 "last_meaningful_activity_at", "last_evidence_lines",
                 "attention_reason", "completed_at", "output_excerpt",
@@ -350,9 +316,6 @@ class JobService:
             result["attention_reason"] = None
         result["elapsed_ms"] = max(0, current_ms - job["submitted_at_ms"])
         result['execution_phase'] = execution_phase(job)
-        result["hard_deadline_remaining_ms"] = max(
-            0, job["hard_deadline_ms"] - current_ms
-        )
         excerpt = job.get("output_excerpt") or {}
         result["output_complete"] = (
             job.get("state") == "COMPLETED"

@@ -2,7 +2,7 @@
 
 ## 从最小上下文开始
 
-- CLI 只读接入/刷新见 `stb_cli/bootstrap.py`，意图→命令引导见 `stb_cli/discovery.py`。共用执行/观察语义属于 STB，RDC 进程与传输专属规则属于 STB-RDC，不向 Core 通用说明加入 RDC 术语。
+- CLI 只读接入/刷新见 `stb_cli/bootstrap.py`，共用规则见 `stb_cli/discovery.py`，本机命令模板与操作路径见 `stb_cli/workflow.py`。共用执行/观察语义属于 STB，RDC 进程与传输专属规则属于 STB-RDC，不向 Core 通用说明加入 RDC 术语。
 
 - Agent 执行/安全说明唯一来源为 `bridge/agent_instructions.py`，MCP instructions 与 CLI discover 共用；输入方式选择规则放 discover，不在默认或 run 帮助重复。
 
@@ -15,7 +15,7 @@
 4. 不要一开始读取整个 `poc/`、完整路线图或全部测试；先打开对应功能域和测试。
 5. 模型接口采用 run/job ID，不保留旧 acquire/submit/generation 契约；Core 内部 Pane ACL、授权计数、Human Override、请求去重仍须严格校验。高风险确认由模型通过对话取得，不在 Core 中维护审批状态机。
 
-- CLI 复杂输入用 --base64-chunks：Codex 使用本机工具按 UTF-8 编码并解码回验，不手算、不添加换行。run 已移除 stdio/stdin 参数；MCP text 不受此变更影响。
+- CLI 复杂输入用 --file：Codex 使用本机工具生成原文摘要和 path/content，用本机文件工具按 UTF-8 原样写入，不添加换行。run 已移除 stdio/stdin 参数；MCP text 不受此变更影响。
 
 ## 代码风格
 

@@ -7,8 +7,7 @@ def add_execution_parsers(subparsers, configure_help):
     run.add_argument("name", help="托管会话名称")
     source = run.add_mutually_exclusive_group(required=True)
     source.add_argument("--text", help="直接传入单行命令；注意启动 Shell 的转义")
-    source.add_argument("--base64-chunks", nargs="+", metavar="CHUNK_OR_DIGEST",
-                        help="空格分隔的 Base64 短段，最后一个参数为 16 位摘要")
+    source.add_argument("--file", metavar="DIGEST16", help="一次性命令文件的 16 位摘要，目录和写入示例见 bootstrap")
     run.add_argument("--wait-ms", type=int, default=60000)
     run.add_argument("--expected-duration-ms", type=int, default=10000)
     run.add_argument("--resource-class", choices=("normal", "high_io", "full_scan"), default="normal")

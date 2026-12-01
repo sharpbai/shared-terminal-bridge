@@ -105,3 +105,16 @@ ping 1.1.1.1
 亲自按 `Ctrl+C`，再按 `Ctrl+B`、`D` detach。脚本应输出 `HUMAN_INTERRUPT`。随后用 `--agent-ctrl-c` 验证 Bridge 注入的按键不会产生同类事件。
 
 这里识别的是“来自 tmux client 的输入”与“通过 Bridge 注入的输入”，不是操作系统级人员身份认证。
+
+
+## 2026-12-01 file 模式验收
+
+本轮复杂命令使用 --file DIGEST16，旧 Base64 CLI 参数已移除。自动回归覆盖特殊字符和 UTF-8、长度及控制字符边界、摘要不匹配保留文件、符号链接拒绝、删除失败、重复消费、并发单次消费，以及消费后 Core 失败禁止自动重建。
+
+STB 本地默认回归 205 项，STB-RDC 46 项。宿主机另外通过两项真实 Unix socket 跨仓库测试及 16 项隔离 tmux 回归。专用受管会话中分别调用 stb 和 stb-rdc，通过 bootstrap 生成参数、文件读取、真实 Shell 输出、文件删除与重复引用拒绝的验收。使用已就绪的干净 Bash 排除了个人 Shell 启动及提示符变化干扰，测试会话已清理。
+
+随后真实 ChatGPT → RDC → stb-rdc → Core → local-mac 验证通过：一次 bootstrap 后，pwd 使用 --text，复杂 Python 命令使用原生 write_file 和 --file，两个任务均 COMPLETED；复杂任务耗时 1316 ms、RDC 进程 1.94 秒。摘要 834df08331fe8022 与 Core 指纹一致，文件消费后已复查不存在。没有重复提交；RDC 历史不包含 ChatGPT 内部代码执行，故不单凭该历史证明摘要计算方式。
+
+Codex → 本机 stb → Core → local-mac 的后续实测也通过，复杂命令使用相同摘要 834df08331fe8022。此前失败样本 b74e62b8d86e6150 在提交前已存在多余反斜杠，STB 原样传递并返回 Python SyntaxError；不能据此判定 file 传输损坏。双层代码块提供清楚的命令边界，后续测试成功，但复制链路在哪一步改变文本尚未确定，不宣称代码块能保证逐字节正确。
+
+终端结果仍有回显噪声，当前不做复杂过滤。首次 info 在沙箱内失败而后续宿主调用成功的现象未在本轮修复。COMPLETED 表示任务返回，不能替代检查业务输出或真实退出码。

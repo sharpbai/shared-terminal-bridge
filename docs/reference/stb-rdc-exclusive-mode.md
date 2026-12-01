@@ -1,6 +1,6 @@
 # STB-RDC Exclusive Mode
 
-> 当前版本：STB v0.19.0 / Bridge API v9 · 2026-11-17（contract 自 v0.15.0 引入）
+> 当前版本：STB v0.20.0 / Bridge API v9 · 2026-12-01（contract 自 v0.15.0 引入）
 
 ## 问题
 
@@ -11,7 +11,7 @@
 ## 安全不变量
 
 - 用户明确选择 STB-RDC 后，STB 是唯一 target-host capability plane。
-- RDC 只允许作为 transport/bootstrap。
+- RDC 只允许作为 transport/bootstrap；按 bootstrap 在指定 command_directory 写入一次性命令文件属于传输步骤，不授权任意目标文件操作。
 - RDC 独立 filesystem/search/process/shell/edit 等能力默认拒绝。
 - STB 能力不足时不得自动降级到 RDC；必须向人工申请旁路。
 - 旁路批准必须 one-shot、capability-scoped，并记录原因和目标操作。

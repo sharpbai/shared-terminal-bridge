@@ -7,32 +7,20 @@
 | 路径 | 传递方式 |
 | --- | --- |
 | Codex → MCP → Core | terminal_run 的 JSON text |
-| ChatGPT → RDC → Adapter → Core | CLI --text 或工具编码的 --base64-chunks；Adapter 解码后通过 Unix socket 传原文 text |
+| ChatGPT → RDC → Adapter → Core | CLI --text 或file 模式；Adapter 校验并消费文件后通过 Unix socket 传原文 text |
 
 每个协议边界只解析一次 JSON。不额外展开美元符、引号和反斜杠，不 trim 命令，不把目标命令拼入本地启动 Shell。无损传输只保证原文，不保证目标语法正确。
 
 真正 CR/LF、NUL、Ctrl+C 等 ASCII 控制字符不作为 run 文本输入；字面量反斜杠转义不自动变成控制键。Agent 仅使用 job interrupt 中断，不提供任意文本/按键回复命令。真正多行执行、自动拆分、目标脚本与 marker 注入均不提供。
 
 
-## Base64 短段拼接
+## file 模式
 
-`stb run SESSION --base64-chunks CHUNK1 CHUNK2 ... DIGEST16`。将原文按 UTF-8 编码，每 72 字节独立做标准 Base64（每段最多 96 字符），末尾附原始字节 SHA-256 的前 16 个小写十六进制字符。每个数组元素作为独立参数，用空格分隔。接收端逐段严格解码，拼接字节并在提交 Core 前核验摘要，再校验 UTF-8、长度和单行约束。
+复杂命令使用 `stb run SESSION --file DIGEST16`。先执行 bootstrap 获取 command_directory 和 Python 示例，用本机文件工具写入 UTF-8 原文。文件名为原始字节 SHA-256 前 16 个小写十六进制字符加 .cmd。正文不添加尾随换行，最多 65536 字节，保持单行。
 
+接收端在文件锁内读取、核对摘要、校验格式并删除文件，随后将同一份内存文本提交 Core。并发引用最多一个调用成功消费。校验失败保留文件，删除失败禁止提交。文件已消费后，即使 Core 失败或响应丢失，也先核对会话或原 job，不能自动重建引用重提。引用只接受摘要，拒绝符号链接与非普通文件。目录权限为 0700。
 
-短且易直接传参的命令用 `--text`。超过 200 个 Unicode 字符，或含引号、反斜杠、反引号、美元符的命令，用 `stb bootstrap SESSION` 返回的 Python 示例生成参数。旧 `--base64` 自 v0.19.0 移除。MCP 调用直接传结构化 `text`。
-
-```python
-import base64
-import hashlib
-import shlex
-
-session = "SESSION"
-raw = b"printf '%s' 'hello world'"
-chunks = [base64.b64encode(raw[i:i + 72]).decode("ascii")
-          for i in range(0, len(raw), 72)]
-digest = hashlib.sha256(raw).hexdigest()[:16]
-print(shlex.join(["stb", "run", session, "--base64-chunks", *chunks, digest]))
-```
+短且简单的文本用 --text，超过 200 个 Unicode 字符或含引号、反斜杠、反引号、美元符时使用 --file。旧 --base64 和 --base64-chunks 已删除。MCP 仍使用结构化 text。已有同名文件时先逐字节比对，相同复用，不同报告冲突。
 
 ## 逻辑请求身份
 
@@ -59,7 +47,21 @@ Core 在执行前持久预留 ID 与参数指纹，再保存提交回执和 job�
 - `bridge/runtime/command_requests.py`：预留、指纹和结果；`state.py`：恢复。
 - `bridge/execution/run.py`：执行去重、观察可重复；底层 submit 校验不属于模型兼容接口。
 - `tests/test_command_transport.py`：MCP 特殊字符、去重、中断、恢复和控制字符拒绝。
-- `tests/test_rdc_transport_integration.py`：相邻 Adapter 经文本/Base64 CLI、真实 Unix socket，验证逐字传输与响应丢失重试；独立仓库 CI 可跳过。
+- `tests/test_rdc_transport_integration.py`：相邻 Adapter 经文本/file CLI、真实 Unix socket，验证逐字传输与响应丢失重试；独立仓库 CI 可跳过。
 - `tests/host_tmux/test_command_quoting.py`：隔离真实 tmux/Shell 输出，不只核对回显。
 
 内部步骤见 [Run](terminal-run.md)，模型调用见 [任务接口](model-tasks.md)，RDC 封装见 [任务调用协议](../../../shared-terminal-bridge-rdc/docs/reference/stdio-transport.md)。
+
+## 跨会话测试提示词
+
+给人复制到另一个会话时，外层用四个反引号包住整个提示词，内层用三个反引号标明命令边界。复制外层内容后，目标会话能区分自然语言与待执行命令。ChatGPT 测试将 stb 改为“通过 RDC 调用 stb-rdc”。
+
+````text
+请使用 stb，在 local-mac 会话执行 pwd，再执行下面代码块中的命令，并确认输出正确：
+
+```sh
+python3 -c 'import json; print(json.dumps({"中文":"你好 世界","quote":"a\"b","path":"C:\\Temp\\demo","literal":"$HOME"},ensure_ascii=False))'
+```
+````
+
+正确命令原始 UTF-8 字节的摘要前 16 位为 `834df08331fe8022`。该固定值仅用于本例核对，正式调用仍由代码根据实际原文计算。file 保证读取后的原文传递，不会修正复制前或写入前已经变形的语法。不要将本地 Python 普通字符串的转义再叠加到命令原文上；bootstrap 示例使用 raw 字符串。

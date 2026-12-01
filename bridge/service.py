@@ -13,7 +13,7 @@ SERVICE_DEPENDENCIES = {
         "_notify_job",
     },
     "state": {
-        "_job_hard_deadline_ms", "allow_session_management", "allowed_panes",
+        "allow_session_management", "allowed_panes",
         "binding_snapshot_taken", "generations", "human_binding_installed",
         "instance_lock_file", "instance_lock_path", "jobs", "leases",
         "managed_sessions", "original_human_binding",
@@ -51,7 +51,7 @@ SERVICE_DEPENDENCIES = {
     "command_metadata": set(),
     "jobs": {
         "_command_fingerprint", "_history_command", "_interaction_prompt",
-        "_job_hard_deadline_ms", "_last_nonempty_line", "_notify_job",
+        "_last_nonempty_line", "_notify_job",
         "_refresh_job", "_signal_job_waits", "jobs", "pane_prompts", "leases", "lock",
         "persist_state", "record", "stop_event", "tmux",
     },

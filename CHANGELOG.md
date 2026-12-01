@@ -1,8 +1,15 @@
 # Changelog
 
-## Unreleased
+## v0.20.0 — 2026-12-01
 
-暂无。
+配套 STB-RDC v0.6.0，Bridge API 保持 v9。
+
+- `run --file DIGEST16` 替换旧 Base64 参数，读取本机一次性 UTF-8 单行命令文件，核对 SHA-256 前 16 位、格式与长度，删除成功后才提交 Core。并发仅消费一次，失败不自动重建重提。
+- CLI bootstrap 提供本机命令模板、file 写入示例和完整结果处理路径；诊断信息移入 --detailed，仅展示当前 pane 的执行中任务。
+- 移除 20 分钟/预计耗时三倍的强制人工决策时限，保留 10 分钟策略复查。有正常进展继续等待原任务，明显超出预期再换方案或交人工。
+- 补充 SSH terminfo/Backspace 处理指南、ChatGPT 与 Codex 实测记录和双层代码块测试提示词。
+
+升级需同步更新两仓库；旧 --base64/--base64-chunks 调用不兼容。CLI/Adapter 新进程直接加载，Core 规则与长任务预算需重启 Bridge；MCP instructions 需重连。发布不等于运行实例已重启。
 
 ## v0.19.0 — 2026-11-17
 

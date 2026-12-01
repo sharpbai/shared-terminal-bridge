@@ -49,3 +49,10 @@ Adapter 不自行串联授权步骤。高风险确认由模型在对话中完成
 `bridge/execution/run.py` 实现组合，`bridge/runtime/command_requests.py` 继续负责持久去重。`tests/test_terminal_run.py` 覆盖授权、旧 receipt、链内中断、批准、去重、取消等待；`tests/host_tmux/test_terminal_run.py` 在隔离 tmux 中验证完成、人工事件唤醒、旧 ID 重试与新调用续权。
 
 该接口不注入脚本、不开放真正多行执行、不自动合并多个需判断的命令。首次 run 无需模型先拿 generation，后续观察/中断使用 job ID；内部授权计数不进入模型参数。
+
+
+## 长任务策略复查
+
+run/wait 的观察窗口只决定本次调用等多久。任务运行满 10 分钟后，后续等待窗口结束时返回 STRATEGY_REVIEW_REQUIRED，底层任务仍保持执行中。模型结合实际输出、批次推进及预计耗时评估，有正常进展就继续 wait 同一 job。明显超过合理预期或持续无进展时评估替代方案或交给人工，避免重复提交或自动中断。
+
+预计耗时仍供策略判断和通知使用。固定的「预计耗时三倍与 20 分钟取大值」人工决策时限已移除。旧状态文件中仅因 deadline 进入 HUMAN_DECISION_REQUIRED 的任务，加载时恢复为 RUNNING，等待后续终端事件或观察。恢复执行跟踪后应核对实际终端状态。

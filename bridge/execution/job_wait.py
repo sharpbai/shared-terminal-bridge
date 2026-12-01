@@ -120,8 +120,9 @@ class JobWaitService:
             elif unix_ms() >= job["strategy_review_at_ms"]:
                 result["state"] = "STRATEGY_REVIEW_REQUIRED"
                 result["guidance"] = (
-                    "Compare continued waiting with alternative approaches. Do not infer "
-                    "progress from arbitrary percentages and do not interrupt automatically."
+                    "已到 10 分钟策略复查点。结合实际输出、进展和预计耗时评估；"
+                    "仍有正常进展时继续等待同一 job。明显超过合理预期或持续无进展时，"
+                    "评估替代方案或交给人工。不根据任意百分比推断进展，不自动中断或重提。"
                 )
             else:
                 result["state"] = "WAIT_TIMEOUT"
