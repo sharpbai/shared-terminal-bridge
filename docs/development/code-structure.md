@@ -44,6 +44,7 @@ Bridge socket 方法的完整注册表位于 `bridge/protocol/registry.py`。MCP
 | Task Block 与只读 Runner | `bridge/execution/task_blocks.py`、`read_only_policy.py` | `tests/test_bridge_task_blocks.py` |
 | 托管会话与 tmux 操作 | `bridge/sessions/service.py`、`bridge/tmux/backend.py` | `tests/test_bridge_sessions.py`；宿主机基线见 `tests/host_tmux/` |
 | MCP 发布与调用转发 | `mcp_server/tools/`、`mcp_server/runtime/` | `tests/test_mcp_discovery.py`、`test_mcp_tool_calls.py` |
+| 任务输出重绘与光标覆盖 | `bridge/terminal_text.py`、`context_policy.py` | `tests/test_terminal_text.py`、`tests/host_tmux/test_output_redraw.py` |
 | CLI 首次接入与操作路径 | `stb_cli/bootstrap.py`、`discovery.py`、`workflow.py` | `tests/test_cli_bootstrap.py` |
 | `stb` 命令 | `stb_cli/commands_*.py`、`parser_*.py` | `tests/test_stb_cli.py` |
 

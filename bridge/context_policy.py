@@ -122,8 +122,11 @@ class AIContextPolicy:
         }
 
     @classmethod
-    def job_output(cls, previous_content: str, current_content: str, command: str):
+    def job_output(cls, previous_content: str, current_content: str, command: str, *, stream=False):
         """Extract bounded output for one submitted command, resilient to scrollback shifts."""
+        if stream:
+            from bridge.terminal_text import render_terminal_text
+            current_content = render_terminal_text(current_content)
         current = cls.normalize(current_content)
         command = command.strip()
         anchor = None

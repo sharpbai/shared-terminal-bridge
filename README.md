@@ -22,7 +22,7 @@ CLI 已知会话时优先 `stb bootstrap 会话名`：一次只读返回当前�
 
 简单命令用 `stb run SESSION --text 'df -h /'`；复杂命令按 bootstrap 生成文件路径与摘要，使用文件工具写入原文后调用 `stb run SESSION --file DIGEST16`。不手算、不添加首尾换行，仅单行。CLI 启动即提交，不使用 stdin；Codex 在本机用文件工具原样写入，MCP 仍直接传 text。后续按 job ID 操作，不因超时重提。
 
-当前稳定版本为 **v0.20.0 / Bridge API v9**，配套 STB-RDC v0.6.0。Agent 只提交 CLI 任务，复杂命令使用file 模式；管理功能独立为 stb-manage，旧 stdio/input/审批入口已移除。授权、去重、等待和人工中断由 Core 强制。升级后重启 Bridge 并重连 MCP；不重建 tmux，会撤销旧授权。变更、迁移与验证边界见[版本记录](CHANGELOG.md)。
+当前稳定版本为 **v0.20.1 / Bridge API v9**，配套 STB-RDC v0.6.0。Agent 只提交 CLI 任务，复杂命令使用file 模式；管理功能独立为 stb-manage，旧 stdio/input/审批入口已移除。授权、去重、等待和人工中断由 Core 强制。升级后重启 Bridge 并重连 MCP；不重建 tmux，会撤销旧授权。变更、迁移与验证边界见[版本记录](CHANGELOG.md)。
 
 继续保留 STB-RDC Exclusive Mode contract：用户明确选择 STB-RDC 后，RDC 只承担 transport/bootstrap，目标主机操作
 默认必须经过 STB；独立 RDC capability 需要一次性人工旁路批准。该 contract 让当前

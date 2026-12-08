@@ -108,7 +108,7 @@ class TerminalEventService:
                 job['last_content'] = content
                 job['last_activity_at'] = now()
                 job['output_excerpt'] = AIContextPolicy.job_output(
-                    job['baseline_content'], content, job['command'])
+                    job['baseline_content'], content, job['command'], stream=True)
                 prompt = returned_prompt(job.get('baseline_prompt', ''), content)
                 if prompt:
                     job['returned_prompt'] = prompt

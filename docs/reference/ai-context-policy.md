@@ -39,3 +39,9 @@ Task Block 是 Core 内部记录目标、计划范围、观察起点和预算的
 ## 实现与验证入口
 
 代码从 `bridge/context_policy.py` 和 [代码地图](../development/code-structure.md)定位；接口与内部字段区别见 [模型任务接口](model-tasks.md)。早期 Task Block 行为与版本实操是 [验证目录](../validation/README.md)中的历史证据，不作为当前参数说明。
+
+## Shell 重绘与任务结果
+
+任务有序流的 output_excerpt 先经过有界文本渲染：处理 CR 覆盖、退格、CSI 光标移动与擦行，保留覆盖后的可见字符，再执行回显边界和行数/字节预算。原始事件 content、chunk、事件序号仍完整用于现有完成、分页与人工中断判断；渲染文本不作为新的完成信号，不通过事后 capture-pane 越过已排队的人工事件。
+
+实现位于 `bridge/terminal_text.py`，仅处理任务文本视图，不提供完整 TUI 终端模拟。tmux 已渲染的 capture/context 快照不重复渲染；颜色、OSC 与 tmux 的 ESC k 标题和终端模式不进入正文。标题结束符按独立序列识别，避免跨多个标题吞掉中间真实输出。渲染以当前有界任务尾部为范围，较早被截断的输出不会凭空恢复；COMPLETED 不代表业务命令成功或可信退出码。

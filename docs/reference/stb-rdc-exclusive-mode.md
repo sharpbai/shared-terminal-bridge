@@ -1,6 +1,6 @@
 # STB-RDC Exclusive Mode
 
-> 当前版本：STB v0.20.0 / Bridge API v9 · 2026-12-01（contract 自 v0.15.0 引入）
+> 当前版本：STB v0.20.1 / Bridge API v9 · 2026-12-01（contract 自 v0.15.0 引入）
 
 ## 问题
 
